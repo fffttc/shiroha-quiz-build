@@ -14,12 +14,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  generate-keystore:
+    name: Generate debug keystore
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate debug keystore if missing
+        run: |
+          if [ ! -f app/debug.keystore ]; then
+            echo "Generating debug keystore..."
+            keytool -genkeypair -v -keystore app/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+          else
+            echo "Debug keystore already exists"
+          fi
+
   native-unit-test:
     name: Native unit tests
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/android
+    needs: generate-keystore
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,6 +79,7 @@ jobs:
     defaults:
       run:
         working-directory: apps/android
+    needs: generate-keystore
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -79,18 +100,6 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      # release signing reads rootProject.file("keystore.properties") and only
-      # configures a signing config when that file exists (app/build.gradle.kts
-      # signingConfigs block). The repo does not ship keystore.properties and this
-      # workflow uses no secrets, so release is intentionally not built here.
-      - name: Generate debug keystore if missing
-        run: |
-          if [ ! -f app/debug.keystore ]; then
-            echo "Generating debug keystore..."
-            keytool -genkeypair -v -keystore app/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
-          else
-            echo "Debug keystore already exists"
-          fi
       - name: Verify debug keystore
         run: |
           ls -l app/debug.keystore
@@ -114,6 +123,7 @@ jobs:
     defaults:
       run:
         working-directory: apps/android
+    needs: generate-keystore
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -134,14 +144,6 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Generate debug keystore if missing
-        run: |
-          if [ ! -f app/debug.keystore ]; then
-            echo "Generating debug keystore..."
-            keytool -genkeypair -v -keystore app/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
-          else
-            echo "Debug keystore already exists"
-          fi
       - name: Verify debug keystore
         run: |
           ls -l app/debug.keystore
